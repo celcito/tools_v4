@@ -1,0 +1,6 @@
+{
+  "name": "Letra com Nome Intertravado - Encaixe 3D Maker",
+  "description": "Gerador de Inicial e Nome Intertravado e Gerador de Medalhas 3D em SVG personalizável com relevo, passador de fita e exportação 3MF multicolor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,455 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect, useCallback } from 'react';
+import confetti from 'canvas-confetti';
+import { InterlockModelConfig } from './types';
+import { MedalConfig, GeneratedMedalData } from './types/medal';
+import { GeneratedModelData, buildInterlockGeometries } from './utils/geometryBuilder';
+import { buildMedalGeometries } from './utils/medalGeometryBuilder';
+import { loadFont } from './utils/fontLoader';
+import { generate3mfBlob } from './utils/export3mf';
+import { generateMedal3mfBlob } from './utils/exportMedal3mf';
+import { exportBinaryStl, downloadBlob } from './utils/exportStl';
+import { generateBatchZip } from './utils/batchExporter';
+import { Header, AppMode } from './components/Header';
+import { ControlsSidebar } from './components/ControlsSidebar';
+import { Viewport3D } from './components/Viewport3D';
+import { MedalControls } from './components/MedalControls';
+import { MedalViewport3D } from './components/MedalViewport3D';
+
+const DEFAULT_CONFIG: InterlockModelConfig = {
+  unit: 'mm',
+  viewMode: 'assembled',
+  explodedOffset: 35,
+  invertPeiPlate2: true, // ✨ Impressão Invertida (Face no PEI)
+
+  batchRawInput: 'Victor|Hugo\nArthur|Miguel\nLucas|Gabriel\nHelena|Beatriz',
+  activeBatchIndex: 0,
+
+  initialLetter: 'V',
+  initialFontFamily: 'Anton',
+  initialBold: true,
+  initialSize: 215, // 215 mm
+  initialThickness: 19, // 19 mm
+
+  nameLine1: 'Victor',
+  nameLine2: 'Hugo',
+  isCompoundName: true,
+  nameFontFamily: 'Anton',
+  nameSize: 46, // 46 mm
+  lineSpacing: 0.9, // 0.9x
+  line2OffsetX: 17, // 17 mm
+  nameThickness: 8, // 8 mm
+  nameSilhouetteStyle: 'pure', // Só Silhueta do Texto (sem caixa quadrada)
+  unifiedBacking: false,
+
+  posY: 6, // 6 mm
+  posX: -11, // -11 mm
+  encaixeDepth: 4.5, // 4.5 mm
+  tolerance: 0.15, // 0.15 mm
+
+  initialColor: '#38BDF8',
+  nameColor: '#FFFFFF',
+};
+
+const DEFAULT_MEDAL_CONFIG: MedalConfig = {
+  unit: 'mm',
+  artSvgContent: '',
+  artFileName: '',
+  isPlaceholderActive: true,
+  activePlaceholderId: 'olympic_1st',
+  artReliefHeight: 1.5,
+  artScalePercent: 100,
+  artOffsetX: 0,
+  artOffsetY: 0,
+  artColor: '#E2A829',
+
+  diameter: 80.0,
+  baseThickness: 3.5,
+  bodyShape: 'round',
+  bgColor: '#1A1A1A',
+
+  rimWidth: 1.5,
+  rimReliefHeight: 1.2,
+  rimColor: '#E2A829',
+  rimScope: 'general_with_loop',
+  rimLoopStyle: 'contour',
+
+  ribbonType: 'loop',
+  ribbonWidth: 25.0,
+  slotHeight: 3.5,
+  wallThickness: 2.8,
+  loopThicknessZ: 3.5,
+  loopColor: '#E2A829',
+  syncLoopColorWithRim: true,
+
+  // Texto em Arco e Relevo Circular
+  textEnabled: true,
+  topText: 'CAMPEONATO NACIONAL',
+  topTextRadius: 29.5,
+  topTextSize: 6.0,
+  topTextSpacing: 1.05,
+  topTextAngleOffset: 0,
+
+  bottomText: 'SÃO PAULO • 2026',
+  bottomTextRadius: 29.5,
+  bottomTextSize: 5.5,
+  bottomTextSpacing: 1.05,
+  bottomTextAngleOffset: 0,
+
+  centerText: '',
+  centerTextSize: 7.0,
+  centerTextOffsetY: -12.0,
+  centerTextEnabled: false,
+
+  textFontFamily: 'Anton',
+  textReliefHeight: 1.2,
+  textColor: '#E2A829',
+  syncTextColorWithRim: true,
+};
+
+export default function App() {
+  const [activeMode, setActiveMode] = useState<AppMode>('medal');
+
+  const [config, setConfig] = useState<InterlockModelConfig>(DEFAULT_CONFIG);
+  const [modelData, setModelData] = useState<GeneratedModelData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState<{ current: number; total: number; name: string } | null>(null);
+
+  // Medal Generator State
+  const [medalConfig, setMedalConfig] = useState<MedalConfig>(DEFAULT_MEDAL_CONFIG);
+  const [medalModelData, setMedalModelData] = useState<GeneratedMedalData | null>(null);
+  const [isMedalLoading, setIsMedalLoading] = useState(true);
+
+  // Debounced geometry compilation for Medal
+  useEffect(() => {
+    if (activeMode !== 'medal') return;
+    let isMounted = true;
+    setIsMedalLoading(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        let font = null;
+        if (medalConfig.textEnabled) {
+          try {
+            font = await loadFont(medalConfig.textFontFamily);
+          } catch (fontErr) {
+            console.warn('Erro ao carregar fonte do texto da medalha:', fontErr);
+          }
+        }
+
+        if (!isMounted) return;
+        const generated = buildMedalGeometries(medalConfig, font);
+        setMedalModelData(generated);
+      } catch (err) {
+        console.error('Erro ao gerar medalha 3D:', err);
+      } finally {
+        if (isMounted) setIsMedalLoading(false);
+      }
+    }, 80);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [
+    activeMode,
+    medalConfig.diameter,
+    medalConfig.baseThickness,
+    medalConfig.bodyShape,
+    medalConfig.bgColor,
+    medalConfig.rimWidth,
+    medalConfig.rimReliefHeight,
+    medalConfig.rimColor,
+    medalConfig.rimScope,
+    medalConfig.rimLoopStyle,
+    medalConfig.ribbonType,
+    medalConfig.ribbonWidth,
+    medalConfig.slotHeight,
+    medalConfig.wallThickness,
+    medalConfig.loopThicknessZ,
+    medalConfig.loopColor,
+    medalConfig.syncLoopColorWithRim,
+    medalConfig.artSvgContent,
+    medalConfig.isPlaceholderActive,
+    medalConfig.activePlaceholderId,
+    medalConfig.artReliefHeight,
+    medalConfig.artScalePercent,
+    medalConfig.artOffsetX,
+    medalConfig.artOffsetY,
+    medalConfig.artColor,
+    medalConfig.textEnabled,
+    medalConfig.topText,
+    medalConfig.topTextRadius,
+    medalConfig.topTextSize,
+    medalConfig.topTextSpacing,
+    medalConfig.topTextAngleOffset,
+    medalConfig.bottomText,
+    medalConfig.bottomTextRadius,
+    medalConfig.bottomTextSize,
+    medalConfig.bottomTextSpacing,
+    medalConfig.bottomTextAngleOffset,
+    medalConfig.centerText,
+    medalConfig.centerTextSize,
+    medalConfig.centerTextOffsetY,
+    medalConfig.centerTextEnabled,
+    medalConfig.textFontFamily,
+    medalConfig.textReliefHeight,
+    medalConfig.textColor,
+    medalConfig.syncTextColorWithRim,
+  ]);
+
+  // Debounced geometry compilation
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const fontInitial = await loadFont(config.initialFontFamily, config.initialFontCustomBuffer);
+        const fontName = await loadFont(config.nameFontFamily, config.nameFontCustomBuffer);
+
+        if (!isMounted) return;
+
+        const generated = buildInterlockGeometries(config, fontInitial, fontName);
+        setModelData(generated);
+      } catch (err) {
+        console.error('Erro ao gerar modelo 3D:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }, 120);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [
+    config.initialLetter,
+    config.initialFontFamily,
+    config.initialFontCustomBuffer,
+    config.initialBold,
+    config.initialSize,
+    config.initialThickness,
+    config.nameLine1,
+    config.nameLine2,
+    config.isCompoundName,
+    config.nameFontFamily,
+    config.nameFontCustomBuffer,
+    config.nameSize,
+    config.lineSpacing,
+    config.line2OffsetX,
+    config.nameThickness,
+    config.unifiedBacking,
+    config.posY,
+    config.posX,
+    config.encaixeDepth,
+    config.tolerance,
+  ]);
+
+  const updateConfig = useCallback((partial: Partial<InterlockModelConfig>) => {
+    setConfig(prev => ({ ...prev, ...partial }));
+  }, []);
+
+  // Export 3MF
+  const handleDownload3mf = async () => {
+    if (!modelData) return;
+    setIsExporting(true);
+    try {
+      const blob = await generate3mfBlob(config, modelData);
+      const filename = `Letra_${config.initialLetter}_${config.nameLine1}${config.nameLine2 ? '_' + config.nameLine2 : ''}_3D.3mf`;
+      downloadBlob(blob, filename);
+
+      confetti({
+        particleCount: 80,
+        spread: 70,
+        origin: { y: 0.8 },
+      });
+    } catch (err) {
+      alert('Erro ao gerar arquivo 3MF: ' + (err as Error).message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Export STL
+  const handleDownloadStl = (part: 'initial' | 'name' | 'assembled') => {
+    if (!modelData) return;
+    try {
+      let blob: Blob;
+      let filename: string;
+
+      if (part === 'initial') {
+        blob = exportBinaryStl(modelData.initialGeometry);
+        filename = `Plate1_Inicial_${config.initialLetter}.stl`;
+      } else if (part === 'name') {
+        blob = exportBinaryStl(modelData.nameGeometry);
+        filename = `Plate2_Nome_${config.nameLine1}${config.nameLine2 ? '_' + config.nameLine2 : ''}.stl`;
+      } else {
+        // Assembled: merge geometries
+        blob = exportBinaryStl(modelData.initialGeometry);
+        filename = `Completo_Montado_${config.initialLetter}_${config.nameLine1}.stl`;
+      }
+
+      downloadBlob(blob, filename);
+    } catch (err) {
+      alert('Erro ao exportar STL: ' + (err as Error).message);
+    }
+  };
+
+  // Batch Export ZIP
+  const handleDownloadBatchZip = async () => {
+    setIsExporting(true);
+    try {
+      const blob = await generateBatchZip(config, (current, total, name) => {
+        setExportProgress({ current, total, name });
+      });
+      downloadBlob(blob, 'Lote_Letras_Intertravadas_3MF_STL.zip');
+
+      confetti({
+        particleCount: 120,
+        spread: 90,
+        origin: { y: 0.7 },
+      });
+    } catch (err) {
+      alert('Erro ao exportar lote: ' + (err as Error).message);
+    } finally {
+      setIsExporting(false);
+      setExportProgress(null);
+    }
+  };
+
+  const updateMedalConfig = useCallback((partial: Partial<MedalConfig>) => {
+    setMedalConfig(prev => ({ ...prev, ...partial }));
+  }, []);
+
+  // Export Medal 3MF
+  const handleDownloadMedal3mf = async () => {
+    if (!medalModelData) return;
+    setIsExporting(true);
+    try {
+      const blob = await generateMedal3mfBlob(medalConfig, medalModelData);
+      const filename = `Medalha_${medalConfig.bodyShape}_${medalConfig.diameter}mm_3D.3mf`;
+      downloadBlob(blob, filename);
+
+      confetti({
+        particleCount: 100,
+        spread: 80,
+        origin: { y: 0.8 },
+      });
+    } catch (err) {
+      alert('Erro ao gerar 3MF da medalha: ' + (err as Error).message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Export Medal STL
+  const handleDownloadMedalStl = () => {
+    if (!medalModelData) return;
+    try {
+      const blob = exportBinaryStl(medalModelData.combinedGeometry);
+      const filename = `Medalha_${medalConfig.bodyShape}_${medalConfig.diameter}mm.stl`;
+      downloadBlob(blob, filename);
+
+      confetti({
+        particleCount: 70,
+        spread: 70,
+        origin: { y: 0.8 },
+      });
+    } catch (err) {
+      alert('Erro ao exportar STL: ' + (err as Error).message);
+    }
+  };
+
+  return (
+    <div className="w-screen h-screen flex flex-col bg-neutral-950 text-neutral-100 overflow-hidden font-sans">
+      {/* Top Navigation / Branding with Mode Switcher */}
+      <Header activeMode={activeMode} onModeChange={setActiveMode} />
+
+      {/* Main Workspace Area */}
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+        {activeMode === 'medal' ? (
+          <>
+            {/* Medal Controls Sidebar */}
+            <MedalControls
+              config={medalConfig}
+              modelData={medalModelData}
+              isExporting={isExporting}
+              onUpdateConfig={updateMedalConfig}
+              onExport3mf={handleDownloadMedal3mf}
+              onExportStl={handleDownloadMedalStl}
+            />
+
+            {/* Medal 3D WebGL Viewport */}
+            <main className="flex-1 h-full relative">
+              <MedalViewport3D
+                config={medalConfig}
+                modelData={medalModelData}
+                isLoading={isMedalLoading}
+                onUpdateConfig={updateMedalConfig}
+              />
+            </main>
+          </>
+        ) : (
+          <>
+            {/* Controls Sidebar */}
+            <ControlsSidebar
+              config={config}
+              dimensions={modelData ? modelData.dimensions : null}
+              onUpdateConfig={updateConfig}
+              onDownload3mf={handleDownload3mf}
+              onDownloadStl={handleDownloadStl}
+              onDownloadBatchZip={handleDownloadBatchZip}
+              isExporting={isExporting}
+            />
+
+            {/* 3D WebGL Viewport */}
+            <main className="flex-1 h-full relative">
+              <Viewport3D
+                config={config}
+                modelData={modelData}
+                isLoading={isLoading}
+                onUpdateConfig={updateConfig}
+              />
+            </main>
+          </>
+        )}
+      </div>
+
+      {/* Batch Export Progress Dialog */}
+      {exportProgress && (
+        <div className="fixed inset-0 bg-neutral-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full border-3 border-emerald-500 border-t-transparent animate-spin shrink-0" />
+              <div>
+                <h3 className="text-sm font-bold text-neutral-100">Gerando Lote 3D...</h3>
+                <p className="text-xs text-neutral-400">
+                  {exportProgress.current} de {exportProgress.total} modelos
+                </p>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="h-2 w-full bg-neutral-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-300"
+                  style={{
+                    width: `${(exportProgress.current / exportProgress.total) * 100}%`,
+                  }}
+                />
+              </div>
+              <p className="text-[11px] font-mono text-neutral-400 truncate">
+                Processando: {exportProgress.name}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
