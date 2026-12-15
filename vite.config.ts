@@ -10,10 +10,25 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
-      dedupe: ['react', 'react-dom'],
+      dedupe: ['react', 'react-dom', 'three'],
     },
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client'],
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'lucide-react',
+        'canvas-confetti',
+        'jszip',
+        'opentype.js',
+        'three',
+        'three-bvh-csg',
+        'three/examples/jsm/controls/OrbitControls.js',
+        'three/examples/jsm/environments/RoomEnvironment.js',
+        'three/examples/jsm/loaders/SVGLoader.js',
+      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

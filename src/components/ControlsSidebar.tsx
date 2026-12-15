@@ -7,6 +7,7 @@ import {
 import { BUILTIN_FONTS, parseUploadedFontFile } from '../utils/fontLoader';
 import { formatMeasurement } from '../utils/units';
 import { MeasurementSlider } from './MeasurementSlider';
+import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
 import {
   Sparkles,
   Type,
@@ -68,6 +69,7 @@ export const ControlsSidebar: React.FC<ControlsSidebarProps> = ({
   });
 
   const [stlMenuOpen, setStlMenuOpen] = useState(false);
+  const [showPrintTips, setShowPrintTips] = useState(false);
 
   const toggleSection = (key: string) => {
     setOpenSections(prev => ({ ...prev, [key]: !prev[key] }));
@@ -856,7 +858,20 @@ export const ControlsSidebar: React.FC<ControlsSidebarProps> = ({
             </div>
           )}
         </div>
+
+        {/* Dicas de Impressão 3D (PLA/PETG, Infill, Suportes) */}
+        <PrintTipsCard
+          activeMode="interlock"
+          onOpenFullTips={() => setShowPrintTips(true)}
+        />
       </div>
+
+      {/* Full Print Tips Modal */}
+      <PrintTipsModal
+        isOpen={showPrintTips}
+        onClose={() => setShowPrintTips(false)}
+        activeMode="interlock"
+      />
 
       {/* Sticky Bottom Actions & Export Bar */}
       <div className="p-4 border-t border-neutral-800 bg-neutral-950 sticky bottom-0 z-10 space-y-3">

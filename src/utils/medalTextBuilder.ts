@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Font, Path, Glyph } from 'opentype.js';
+import { Path, type Font, type Glyph } from 'opentype.js';
 import { MedalConfig } from '../types/medal';
 import { mergeGeometries } from './geometryBuilder';
 
@@ -29,7 +29,7 @@ export function opentypePathToThreeShapes(path: Path): THREE.Shape[] {
     }
   }
 
-  return shapePath.toShapes(true);
+  return (shapePath as any).toShapes(true);
 }
 
 /**
@@ -95,7 +95,7 @@ export function buildTopArcTextGeometry(
     totalW += adv;
   }
 
-  const combinedPath = new ((font as any).Path || (glyphs[0].path?.constructor) || Path)();
+  const combinedPath = new Path();
   combinedPath.commands = [];
 
   let curDist = 0;
@@ -180,7 +180,7 @@ export function buildBottomArcTextGeometry(
     totalW += adv;
   }
 
-  const combinedPath = new ((font as any).Path || (glyphs[0].path?.constructor) || Path)();
+  const combinedPath = new Path();
   combinedPath.commands = [];
 
   let curDist = 0;
@@ -255,7 +255,7 @@ export function buildCenterTextGeometry(
   const cx = (bound.x1 + bound.x2) / 2;
   const cy = (bound.y1 + bound.y2) / 2;
 
-  const centeredPath = new ((font as any).Path || (rawPath.constructor) || Path)();
+  const centeredPath = new Path();
   centeredPath.commands = [];
 
   for (const cmd of rawPath.commands) {

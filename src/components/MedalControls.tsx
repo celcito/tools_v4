@@ -12,10 +12,13 @@ import {
   RotateCcw,
   Shield,
   Layers,
+  Type,
 } from 'lucide-react';
 import { MedalConfig, GeneratedMedalData, MedalBodyShape, MedalRimScope, MedalRimLoopStyle } from '../types/medal';
 import { MEDAL_PLACEHOLDERS, MEDAL_PALETTES } from '../utils/medalPlaceholders';
+import { BUILTIN_FONTS } from '../utils/fontLoader';
 import { MeasurementSlider } from './MeasurementSlider';
+import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
 import { convertImageFileToSvg } from '../utils/imageToSvg';
 import { formatMeasurement } from '../utils/units';
 
@@ -39,10 +42,12 @@ export const MedalControls: React.FC<MedalControlsProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [showPrintTips, setShowPrintTips] = useState(false);
 
   // Collapsible sections
   const [openSections, setOpenSections] = useState({
     art: true,
+    text: true,
     dimensions: true,
     rim: true,
     ribbon: true,
@@ -285,7 +290,336 @@ export const MedalControls: React.FC<MedalControlsProps> = ({
         </div>
 
         {/* ========================================= */}
-        {/* 2. DIMENSÕES & FORMATO DA MEDALHA */}
+        {/* 2. TEXTO EM ARCO & RELEVO CIRCULAR (NOVO) */}
+        {/* ========================================= */}
+        <div className="rounded-xl border border-neutral-800 bg-neutral-950/40 p-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => toggleSection('text')}
+              className="flex-1 flex items-center justify-between text-neutral-200 font-bold tracking-tight text-xs cursor-pointer text-left mr-2"
+            >
+              <span className="flex items-center gap-1.5">
+                <Type className="w-3.5 h-3.5 text-amber-400" />
+                Texto em Arco & Relevo Circular
+              </span>
+              {openSections.text ? <ChevronUp className="w-3.5 h-3.5 text-neutral-400" /> : <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />}
+            </button>
+            <label className="flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={config.textEnabled}
+                onChange={e => onUpdateConfig({ textEnabled: e.target.checked })}
+                className="w-3.5 h-3.5 rounded border-neutral-700 bg-neutral-900 text-amber-500 focus:ring-amber-500/20 accent-amber-500 cursor-pointer"
+              />
+              <span className="text-[10px] font-semibold text-neutral-300">Ativo</span>
+            </label>
+          </div>
+
+          {openSections.text && config.textEnabled && (
+            <div className="space-y-3 pt-1 border-t border-neutral-800/60">
+              {/* Texto Superior (Arco Topo) */}
+              <div className="space-y-1.5 p-2 rounded-lg bg-neutral-900/60 border border-neutral-800/80">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="font-semibold text-neutral-200 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
+                    Arco Superior (Topo)
+                  </span>
+                  <span className="text-[10px] text-neutral-500 font-mono">Curvatura circular</span>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Ex: CAMPEONATO NACIONAL"
+                  value={config.topText}
+                  onChange={e => onUpdateConfig({ topText: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-neutral-100 placeholder-neutral-500 text-xs focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                />
+
+                {config.topText.trim() && (
+                  <div className="space-y-2 pt-1.5">
+                    {/* Raio do Arco Superior */}
+                    <MeasurementSlider
+                      id="top-text-radius"
+                      label="Raio do Arco Superior"
+                      valueMm={config.topTextRadius}
+                      minMm={15}
+                      maxMm={Math.max(20, config.diameter / 2 - 2)}
+                      stepMm={0.5}
+                      stepIn={0.02}
+                      unit={config.unit}
+                      accentColor="accent-amber-500"
+                      textColor="text-amber-400"
+                      onChangeMm={val => onUpdateConfig({ topTextRadius: val })}
+                    />
+
+                    {/* Tamanho da Fonte Superior */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-neutral-400">Tamanho da Fonte</span>
+                        <span className="font-mono text-amber-400 font-bold">{config.topTextSize.toFixed(1)} mm</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={3.0}
+                        max={14.0}
+                        step={0.2}
+                        value={config.topTextSize}
+                        onChange={e => onUpdateConfig({ topTextSize: Number(e.target.value) })}
+                        className="w-full accent-amber-500 h-1 bg-neutral-800 rounded-lg cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Espaçamento entre Letras */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-neutral-400">Espaçamento entre Letras</span>
+                        <span className="font-mono text-amber-400 font-bold">{config.topTextSpacing.toFixed(2)}x</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.8}
+                        max={1.6}
+                        step={0.02}
+                        value={config.topTextSpacing}
+                        onChange={e => onUpdateConfig({ topTextSpacing: Number(e.target.value) })}
+                        className="w-full accent-amber-500 h-1 bg-neutral-800 rounded-lg cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Rotação / Deslocamento de Ângulo */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-neutral-400">Deslocamento de Rotação</span>
+                        <span className="font-mono text-amber-400 font-bold">{config.topTextAngleOffset}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-45}
+                        max={45}
+                        step={1}
+                        value={config.topTextAngleOffset}
+                        onChange={e => onUpdateConfig({ topTextAngleOffset: Number(e.target.value) })}
+                        className="w-full accent-amber-500 h-1 bg-neutral-800 rounded-lg cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Texto Inferior (Arco Base) */}
+              <div className="space-y-1.5 p-2 rounded-lg bg-neutral-900/60 border border-neutral-800/80">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="font-semibold text-neutral-200 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
+                    Arco Inferior (Base)
+                  </span>
+                  <span className="text-[10px] text-neutral-500 font-mono">Curvatura circular</span>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Ex: SÃO PAULO • 2026"
+                  value={config.bottomText}
+                  onChange={e => onUpdateConfig({ bottomText: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-neutral-100 placeholder-neutral-500 text-xs focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                />
+
+                {config.bottomText.trim() && (
+                  <div className="space-y-2 pt-1.5">
+                    {/* Raio do Arco Inferior */}
+                    <MeasurementSlider
+                      id="bottom-text-radius"
+                      label="Raio do Arco Inferior"
+                      valueMm={config.bottomTextRadius}
+                      minMm={15}
+                      maxMm={Math.max(20, config.diameter / 2 - 2)}
+                      stepMm={0.5}
+                      stepIn={0.02}
+                      unit={config.unit}
+                      accentColor="accent-amber-500"
+                      textColor="text-amber-400"
+                      onChangeMm={val => onUpdateConfig({ bottomTextRadius: val })}
+                    />
+
+                    {/* Tamanho da Fonte Inferior */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-neutral-400">Tamanho da Fonte</span>
+                        <span className="font-mono text-amber-400 font-bold">{config.bottomTextSize.toFixed(1)} mm</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={3.0}
+                        max={14.0}
+                        step={0.2}
+                        value={config.bottomTextSize}
+                        onChange={e => onUpdateConfig({ bottomTextSize: Number(e.target.value) })}
+                        className="w-full accent-amber-500 h-1 bg-neutral-800 rounded-lg cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Espaçamento entre Letras */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-neutral-400">Espaçamento entre Letras</span>
+                        <span className="font-mono text-amber-400 font-bold">{config.bottomTextSpacing.toFixed(2)}x</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.8}
+                        max={1.6}
+                        step={0.02}
+                        value={config.bottomTextSpacing}
+                        onChange={e => onUpdateConfig({ bottomTextSpacing: Number(e.target.value) })}
+                        className="w-full accent-amber-500 h-1 bg-neutral-800 rounded-lg cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Rotação / Deslocamento de Ângulo */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-neutral-400">Deslocamento de Rotação</span>
+                        <span className="font-mono text-amber-400 font-bold">{config.bottomTextAngleOffset}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-45}
+                        max={45}
+                        step={1}
+                        value={config.bottomTextAngleOffset}
+                        onChange={e => onUpdateConfig({ bottomTextAngleOffset: Number(e.target.value) })}
+                        className="w-full accent-amber-500 h-1 bg-neutral-800 rounded-lg cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Texto Reto Central (Opcional) */}
+              <div className="space-y-1.5 p-2 rounded-lg bg-neutral-900/60 border border-neutral-800/80">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="font-semibold text-neutral-200">Texto Reto Central</span>
+                  <label className="flex items-center gap-1 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={config.centerTextEnabled}
+                      onChange={e => onUpdateConfig({ centerTextEnabled: e.target.checked })}
+                      className="w-3 h-3 rounded border-neutral-700 bg-neutral-900 text-amber-500 accent-amber-500 cursor-pointer"
+                    />
+                    <span className="text-[10px] text-neutral-400">Incluir</span>
+                  </label>
+                </div>
+                {config.centerTextEnabled && (
+                  <div className="space-y-2 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Ex: 1º LUGAR ou 2026"
+                      value={config.centerText}
+                      onChange={e => onUpdateConfig({ centerText: e.target.value })}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-700 text-neutral-100 placeholder-neutral-500 text-xs focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                    />
+                    {config.centerText.trim() && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <span className="text-[10px] text-neutral-400 block">Tamanho</span>
+                          <input
+                            type="range"
+                            min={4.0}
+                            max={16.0}
+                            step={0.5}
+                            value={config.centerTextSize}
+                            onChange={e => onUpdateConfig({ centerTextSize: Number(e.target.value) })}
+                            className="w-full accent-amber-500 h-1 bg-neutral-800 rounded-lg cursor-pointer"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <span className="text-[10px] text-neutral-400 block">Posição Vertical Y</span>
+                          <input
+                            type="range"
+                            min={-25}
+                            max={25}
+                            step={1}
+                            value={config.centerTextOffsetY}
+                            onChange={e => onUpdateConfig({ centerTextOffsetY: Number(e.target.value) })}
+                            className="w-full accent-amber-500 h-1 bg-neutral-800 rounded-lg cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Tipografia & Estilo 3D */}
+              <div className="space-y-2 pt-1">
+                {/* Seleção de Fonte */}
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-neutral-400">Fonte Tipográfica</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {BUILTIN_FONTS.map(f => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => onUpdateConfig({ textFontFamily: f.id })}
+                        className={`py-1.5 px-2 text-[10px] font-medium rounded-lg border text-center transition-all cursor-pointer ${
+                          config.textFontFamily === f.id
+                            ? 'bg-amber-500 text-neutral-950 font-bold border-amber-400 shadow-sm'
+                            : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200'
+                        }`}
+                      >
+                        {f.id}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Altura do Relevo do Texto */}
+                <MeasurementSlider
+                  id="text-relief-height"
+                  label="Altura do Relevo do Texto"
+                  valueMm={config.textReliefHeight}
+                  minMm={0.4}
+                  maxMm={3.0}
+                  stepMm={0.1}
+                  stepIn={0.01}
+                  unit={config.unit}
+                  accentColor="accent-amber-500"
+                  textColor="text-amber-400"
+                  onChangeMm={val => onUpdateConfig({ textReliefHeight: val })}
+                />
+
+                {/* Cor do Texto */}
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-neutral-400">Cor do Texto 3D</span>
+                    <label className="flex items-center gap-1.5 cursor-pointer text-[10px] text-neutral-400">
+                      <input
+                        type="checkbox"
+                        checked={config.syncTextColorWithRim}
+                        onChange={e => onUpdateConfig({ syncTextColorWithRim: e.target.checked })}
+                        className="w-3 h-3 rounded border-neutral-700 bg-neutral-900 text-amber-500 accent-amber-500 cursor-pointer"
+                      />
+                      Igual à Borda
+                    </label>
+                  </div>
+                  {!config.syncTextColorWithRim && (
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] text-neutral-400 uppercase">{config.textColor}</span>
+                      <input
+                        type="color"
+                        value={config.textColor}
+                        onChange={e => onUpdateConfig({ textColor: e.target.value })}
+                        className="w-7 h-7 rounded border border-neutral-700 bg-transparent cursor-pointer p-0"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ========================================= */}
+        {/* 3. DIMENSÕES & FORMATO DA MEDALHA */}
         {/* ========================================= */}
         <div className="rounded-xl border border-neutral-800 bg-neutral-950/40 p-3 space-y-2.5">
           <button
@@ -408,7 +742,7 @@ export const MedalControls: React.FC<MedalControlsProps> = ({
         </div>
 
         {/* ========================================= */}
-        {/* 3. BORDA PERIMETRAL EM RELEVO (RIM) */}
+        {/* 4. BORDA PERIMETRAL EM RELEVO (RIM) */}
         {/* ========================================= */}
         <div className="rounded-xl border border-neutral-800 bg-neutral-950/40 p-3 space-y-2.5">
           <button
@@ -543,7 +877,7 @@ export const MedalControls: React.FC<MedalControlsProps> = ({
         </div>
 
         {/* ========================================= */}
-        {/* 4. PASSADOR DE FITA (ALÇA DA MEDALHA) */}
+        {/* 5. PASSADOR DE FITA (ALÇA DA MEDALHA) */}
         {/* ========================================= */}
         <div className="rounded-xl border border-neutral-800 bg-neutral-950/40 p-3 space-y-2.5">
           <button
@@ -715,7 +1049,7 @@ export const MedalControls: React.FC<MedalControlsProps> = ({
         </div>
 
         {/* ========================================= */}
-        {/* 5. PALETAS RÁPIDAS DE CORES */}
+        {/* 6. PALETAS RÁPIDAS DE CORES */}
         {/* ========================================= */}
         <div className="rounded-xl border border-neutral-800 bg-neutral-950/40 p-3 space-y-2.5">
           <button
@@ -759,7 +1093,20 @@ export const MedalControls: React.FC<MedalControlsProps> = ({
             </div>
           )}
         </div>
+
+        {/* Dicas de Impressão 3D (PLA/PETG, Infill, Suportes) */}
+        <PrintTipsCard
+          activeMode="medal"
+          onOpenFullTips={() => setShowPrintTips(true)}
+        />
       </div>
+
+      {/* Full Print Tips Modal */}
+      <PrintTipsModal
+        isOpen={showPrintTips}
+        onClose={() => setShowPrintTips(false)}
+        activeMode="medal"
+      />
 
       {/* Sidebar Footer: Dimensions & 3MF / STL Downloads */}
       <div className="p-3 border-t border-neutral-800 bg-neutral-950/80 space-y-2.5 shrink-0">

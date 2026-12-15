@@ -7,11 +7,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { InterlockModelConfig } from './types';
 import { MedalConfig, GeneratedMedalData } from './types/medal';
+import { DraftingToolConfig, GeneratedDraftingData } from './types/drafting';
 import { GeneratedModelData, buildInterlockGeometries } from './utils/geometryBuilder';
 import { buildMedalGeometries } from './utils/medalGeometryBuilder';
+import { buildDraftingGeometries } from './utils/draftingGeometryBuilder';
 import { loadFont } from './utils/fontLoader';
 import { generate3mfBlob } from './utils/export3mf';
 import { generateMedal3mfBlob } from './utils/exportMedal3mf';
+import { generateDrafting3mfBlob } from './utils/exportDrafting3mf';
 import { exportBinaryStl, downloadBlob } from './utils/exportStl';
 import { generateBatchZip } from './utils/batchExporter';
 import { Header, AppMode } from './components/Header';
@@ -19,6 +22,9 @@ import { ControlsSidebar } from './components/ControlsSidebar';
 import { Viewport3D } from './components/Viewport3D';
 import { MedalControls } from './components/MedalControls';
 import { MedalViewport3D } from './components/MedalViewport3D';
+import { DraftingControls } from './components/DraftingControls';
+import { DraftingViewport3D } from './components/DraftingViewport3D';
+import { MaterialEstimatorFooter } from './components/MaterialEstimatorFooter';
 
 const DEFAULT_CONFIG: InterlockModelConfig = {
   unit: 'mm',
@@ -111,6 +117,65 @@ const DEFAULT_MEDAL_CONFIG: MedalConfig = {
   syncTextColorWithRim: true,
 };
 
+const DEFAULT_DRAFTING_CONFIG: DraftingToolConfig = {
+  unit: 'mm',
+  toolType: 'ruler',
+
+  thickness: 2.4,
+  cornerRadius: 2.5,
+  bevelEdge: false,
+  hangingHole: true,
+  hangingHoleDiameter: 5.0,
+
+  edgeHolesEnabled: false,
+  edgeHolesPlacement: 'edge_a',
+  edgeHolesDiameter: 2.4,
+  edgeHolesSpacing: 10.0,
+  edgeHolesMargin: 4.5,
+
+  rulerLength: 150, // 15 cm
+  rulerWidth: 42,
+  scaleSystem: 'metric',
+
+  protractorSpan: '180',
+  protractorDiameter: 120,
+  protractorRingWidth: 24,
+  protractorCenterCutout: true,
+  protractorHasBaseRuler: true,
+
+  setSquareType: '45_45_90',
+  setSquareSize: 135,
+  setSquareFrameWidth: 24,
+  setSquareCenterCutout: true,
+
+  marksEnabled: true,
+  marksStyle: 'raised',
+  marksDepth: 0.6,
+  showNumbers: true,
+
+  customTextEnabled: true,
+  customText: 'MAKER STUDIO',
+  customTextSize: 5.5,
+  customTextFont: 'Poppins',
+  customTextStyle: 'raised',
+  customTextOffsetX: 0,
+  customTextOffsetY: 0,
+
+  stencilEnabled: true,
+  stencils: [
+    { id: 'st_init_1', shape: 'circle', size: 14, x: -56, y: -1.3, rotation: 0 },
+    { id: 'st_init_2', shape: 'triangle', size: 14, x: -28, y: -1.3, rotation: 0 },
+    { id: 'st_init_3', shape: 'square', size: 14, x: 0, y: -1.3, rotation: 0 },
+    { id: 'st_init_4', shape: 'pentagon', size: 14, x: 28, y: -1.3, rotation: 0 },
+    { id: 'st_init_5', shape: 'hexagon', size: 14, x: 56, y: -1.3, rotation: 0 },
+  ],
+
+  bodyColor: '#064E3B',
+  marksColor: '#FFFFFF',
+  textColor: '#FFFFFF',
+  syncTextColorWithMarks: true,
+};
+
 export default function App() {
   const [activeMode, setActiveMode] = useState<AppMode>('medal');
 
@@ -124,6 +189,11 @@ export default function App() {
   const [medalConfig, setMedalConfig] = useState<MedalConfig>(DEFAULT_MEDAL_CONFIG);
   const [medalModelData, setMedalModelData] = useState<GeneratedMedalData | null>(null);
   const [isMedalLoading, setIsMedalLoading] = useState(true);
+
+  // Drafting Tools & Stencils State
+  const [draftingConfig, setDraftingConfig] = useState<DraftingToolConfig>(DEFAULT_DRAFTING_CONFIG);
+  const [draftingModelData, setDraftingModelData] = useState<GeneratedDraftingData | null>(null);
+  const [isDraftingLoading, setIsDraftingLoading] = useState(false);
 
   // Debounced geometry compilation for Medal
   useEffect(() => {
@@ -201,6 +271,77 @@ export default function App() {
     medalConfig.textReliefHeight,
     medalConfig.textColor,
     medalConfig.syncTextColorWithRim,
+  ]);
+
+  // Debounced geometry compilation for Drafting Tools & Stencils
+  useEffect(() => {
+    if (activeMode !== 'drafting') return;
+    let isMounted = true;
+    setIsDraftingLoading(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        let font = null;
+        if (draftingConfig.showNumbers || draftingConfig.customTextEnabled) {
+          try {
+            font = await loadFont(draftingConfig.customTextFont);
+          } catch (fontErr) {
+            console.warn('Erro ao carregar fonte da régua/stencil:', fontErr);
+          }
+        }
+
+        if (!isMounted) return;
+        const generated = buildDraftingGeometries(draftingConfig, font);
+        setDraftingModelData(generated);
+      } catch (err) {
+        console.error('Erro ao gerar instrumento 3D:', err);
+      } finally {
+        if (isMounted) setIsDraftingLoading(false);
+      }
+    }, 80);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [
+    activeMode,
+    draftingConfig.toolType,
+    draftingConfig.thickness,
+    draftingConfig.cornerRadius,
+    draftingConfig.bevelEdge,
+    draftingConfig.hangingHole,
+    draftingConfig.hangingHoleDiameter,
+    draftingConfig.edgeHolesEnabled,
+    draftingConfig.edgeHolesPlacement,
+    draftingConfig.edgeHolesDiameter,
+    draftingConfig.edgeHolesSpacing,
+    draftingConfig.edgeHolesMargin,
+    draftingConfig.rulerLength,
+    draftingConfig.rulerWidth,
+    draftingConfig.scaleSystem,
+    draftingConfig.protractorSpan,
+    draftingConfig.protractorDiameter,
+    draftingConfig.protractorRingWidth,
+    draftingConfig.protractorCenterCutout,
+    draftingConfig.protractorHasBaseRuler,
+    draftingConfig.setSquareType,
+    draftingConfig.setSquareSize,
+    draftingConfig.setSquareFrameWidth,
+    draftingConfig.setSquareCenterCutout,
+    draftingConfig.marksEnabled,
+    draftingConfig.marksStyle,
+    draftingConfig.marksDepth,
+    draftingConfig.showNumbers,
+    draftingConfig.customTextEnabled,
+    draftingConfig.customText,
+    draftingConfig.customTextSize,
+    draftingConfig.customTextFont,
+    draftingConfig.customTextStyle,
+    draftingConfig.customTextOffsetX,
+    draftingConfig.customTextOffsetY,
+    draftingConfig.stencilEnabled,
+    draftingConfig.stencils,
   ]);
 
   // Debounced geometry compilation
@@ -366,6 +507,59 @@ export default function App() {
     }
   };
 
+  const updateDraftingConfig = useCallback((partial: Partial<DraftingToolConfig>) => {
+    setDraftingConfig(prev => ({ ...prev, ...partial }));
+  }, []);
+
+  // Export Drafting 3MF
+  const handleDownloadDrafting3mf = async () => {
+    if (!draftingModelData) return;
+    setIsExporting(true);
+    try {
+      const blob = await generateDrafting3mfBlob(draftingConfig, draftingModelData);
+      const baseName =
+        draftingConfig.toolType === 'ruler'
+          ? `Regua_${draftingConfig.rulerLength}mm`
+          : draftingConfig.toolType === 'protractor'
+          ? `Transferidor_${draftingConfig.protractorSpan}graus_${draftingConfig.protractorDiameter}mm`
+          : `Esquadro_${draftingConfig.setSquareType}_${draftingConfig.setSquareSize}mm`;
+      downloadBlob(blob, `${baseName}_Stencil_3D.3mf`);
+
+      confetti({
+        particleCount: 90,
+        spread: 75,
+        origin: { y: 0.8 },
+      });
+    } catch (err) {
+      alert('Erro ao gerar arquivo 3MF: ' + (err as Error).message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Export Drafting STL
+  const handleDownloadDraftingStl = () => {
+    if (!draftingModelData) return;
+    try {
+      const blob = exportBinaryStl(draftingModelData.combinedGeometry);
+      const baseName =
+        draftingConfig.toolType === 'ruler'
+          ? `Regua_${draftingConfig.rulerLength}mm`
+          : draftingConfig.toolType === 'protractor'
+          ? `Transferidor_${draftingConfig.protractorSpan}graus`
+          : `Esquadro_${draftingConfig.setSquareType}`;
+      downloadBlob(blob, `${baseName}_Stencil.stl`);
+
+      confetti({
+        particleCount: 70,
+        spread: 70,
+        origin: { y: 0.8 },
+      });
+    } catch (err) {
+      alert('Erro ao exportar STL: ' + (err as Error).message);
+    }
+  };
+
   return (
     <div className="w-screen h-screen flex flex-col bg-neutral-950 text-neutral-100 overflow-hidden font-sans">
       {/* Top Navigation / Branding with Mode Switcher */}
@@ -395,6 +589,28 @@ export default function App() {
               />
             </main>
           </>
+        ) : activeMode === 'drafting' ? (
+          <>
+            {/* Drafting & Stencils Controls Sidebar */}
+            <DraftingControls
+              config={draftingConfig}
+              modelData={draftingModelData}
+              isExporting={isExporting}
+              onUpdateConfig={updateDraftingConfig}
+              onExport3mf={handleDownloadDrafting3mf}
+              onExportStl={handleDownloadDraftingStl}
+            />
+
+            {/* Drafting 3D WebGL Viewport */}
+            <main className="flex-1 h-full relative">
+              <DraftingViewport3D
+                config={draftingConfig}
+                modelData={draftingModelData}
+                isLoading={isDraftingLoading}
+                onUpdateConfig={updateDraftingConfig}
+              />
+            </main>
+          </>
         ) : (
           <>
             {/* Controls Sidebar */}
@@ -420,6 +636,14 @@ export default function App() {
           </>
         )}
       </div>
+
+      {/* 3D Geometry Material & Weight Estimator Footer */}
+      <MaterialEstimatorFooter
+        activeMode={activeMode}
+        interlockData={modelData}
+        medalData={medalModelData}
+        draftingData={draftingModelData}
+      />
 
       {/* Batch Export Progress Dialog */}
       {exportProgress && (
