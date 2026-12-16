@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Printer, Award, Type, Ruler } from 'lucide-react';
+import { Printer, Award, Type, Ruler, LampDesk } from 'lucide-react';
 import { PrintTipsModal } from './PrintTipsModal';
 
-export type AppMode = 'interlock' | 'medal' | 'drafting';
+export type AppMode = 'interlock' | 'medal' | 'drafting' | 'lamp';
 
 interface HeaderProps {
   activeMode: AppMode;
@@ -23,6 +23,8 @@ export const Header: React.FC<HeaderProps> = ({ activeMode, onModeChange }) => {
                 ? 'bg-gradient-to-tr from-amber-500 to-yellow-300 shadow-amber-500/20'
                 : activeMode === 'drafting'
                 ? 'bg-gradient-to-tr from-emerald-500 to-teal-300 shadow-emerald-500/20'
+                : activeMode === 'lamp'
+                ? 'bg-gradient-to-tr from-violet-500 to-fuchsia-400 shadow-violet-500/20'
                 : 'bg-gradient-to-tr from-sky-500 to-cyan-400 shadow-sky-500/20'
             }`}
           >
@@ -32,6 +34,8 @@ export const Header: React.FC<HeaderProps> = ({ activeMode, onModeChange }) => {
                   ? 'text-amber-400'
                   : activeMode === 'drafting'
                   ? 'text-emerald-400'
+                  : activeMode === 'lamp'
+                  ? 'text-violet-400'
                   : 'text-sky-400'
               }`}
             >
@@ -39,6 +43,8 @@ export const Header: React.FC<HeaderProps> = ({ activeMode, onModeChange }) => {
                 <Award className="w-4 h-4" />
               ) : activeMode === 'drafting' ? (
                 <Ruler className="w-4 h-4" />
+              ) : activeMode === 'lamp' ? (
+                <LampDesk className="w-4 h-4" />
               ) : (
                 '3D'
               )}
@@ -51,6 +57,8 @@ export const Header: React.FC<HeaderProps> = ({ activeMode, onModeChange }) => {
                   ? 'Gerador de Medalhas 3D'
                   : activeMode === 'drafting'
                   ? 'Réguas, Transferidores & Stencil 3D'
+                  : activeMode === 'lamp'
+                  ? 'Luminária Stencil & Projeção SVG'
                   : 'Letra com Nome Intertravado'}
               </span>
             </div>
@@ -59,6 +67,8 @@ export const Header: React.FC<HeaderProps> = ({ activeMode, onModeChange }) => {
                 ? 'Personalize camadas, passador de fita, cores e alturas de relevo para impressão 3D'
                 : activeMode === 'drafting'
                 ? 'Crie réguas, transferidores 180°/360° e esquadros com formas stencil vazadas em 3MF e STL'
+                : activeMode === 'lamp'
+                ? 'Transforme SVGs em caixas luminárias com recorte stencil, pontes automáticas e projeção de sombra'
                 : 'Gerador paramétrico de placas e letras 3D bicolores para Bambu Lab, Prusa e Creality'}
             </p>
           </div>
@@ -103,6 +113,19 @@ export const Header: React.FC<HeaderProps> = ({ activeMode, onModeChange }) => {
           >
             <Ruler className="w-3.5 h-3.5" />
             <span>Réguas & Stencil</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onModeChange('lamp')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+              activeMode === 'lamp'
+                ? 'bg-violet-500 text-neutral-950 shadow-sm'
+                : 'text-neutral-400 hover:text-neutral-200'
+            }`}
+          >
+            <LampDesk className="w-3.5 h-3.5" />
+            <span>Luminária SVG</span>
           </button>
         </div>
 

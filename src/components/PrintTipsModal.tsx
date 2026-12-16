@@ -12,6 +12,7 @@ import {
   Thermometer,
   Flame,
   Ruler,
+  LampDesk,
 } from 'lucide-react';
 import { AppMode } from './Header';
 
@@ -58,6 +59,8 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                   ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                   : selectedMode === 'drafting'
                   ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                  : selectedMode === 'lamp'
+                  ? 'bg-violet-500/10 text-violet-400 border border-violet-500/20'
                   : 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
               }`}
             >
@@ -81,12 +84,12 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
           </button>
         </div>
 
-        {/* Mode Selector Tabs (Letra vs Medalha vs Réguas & Stencil) */}
-        <div className="grid grid-cols-3 gap-1.5 bg-neutral-950 p-1.5 rounded-xl border border-neutral-800 shrink-0">
+        {/* Mode Selector Tabs (Letra vs Medalha vs Réguas & Stencil vs Luminária SVG) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-neutral-950 p-1.5 rounded-xl border border-neutral-800 shrink-0">
           <button
             type="button"
             onClick={() => setSelectedMode('interlock')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               selectedMode === 'interlock'
                 ? 'bg-sky-500 text-neutral-950 shadow-md shadow-sky-500/10'
                 : 'text-neutral-400 hover:text-neutral-200'
@@ -99,7 +102,7 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
           <button
             type="button"
             onClick={() => setSelectedMode('medal')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               selectedMode === 'medal'
                 ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/10'
                 : 'text-neutral-400 hover:text-neutral-200'
@@ -112,7 +115,7 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
           <button
             type="button"
             onClick={() => setSelectedMode('drafting')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               selectedMode === 'drafting'
                 ? 'bg-emerald-500 text-neutral-950 shadow-md shadow-emerald-500/10'
                 : 'text-neutral-400 hover:text-neutral-200'
@@ -120,6 +123,19 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
           >
             <Ruler className="w-3.5 h-3.5" />
             <span>Réguas & Stencil</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedMode('lamp')}
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              selectedMode === 'lamp'
+                ? 'bg-violet-500 text-neutral-950 shadow-md shadow-violet-500/10'
+                : 'text-neutral-400 hover:text-neutral-200'
+            }`}
+          >
+            <LampDesk className="w-3.5 h-3.5" />
+            <span>Luminária SVG</span>
           </button>
         </div>
 
@@ -174,6 +190,10 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                       <p className="text-neutral-300 mt-0.5">
                         Contração térmica praticamente nula (~0.2%), mantendo a escala em milímetros, graus do transferidor e bordas dos stencils 100% precisos sem empenar nas pontas da régua.
                       </p>
+                    ) : selectedMode === 'lamp' ? (
+                      <p className="text-neutral-300 mt-0.5">
+                        Use <strong>PLA Preto Fosco (Matte)</strong> ou escuro bem pigmentado na cúpula para bloquear vazamentos de luz pelas paredes e projetar sombras nítidas. Use PLA Branco no difusor opcional (apenas com LEDs frios).
+                      </p>
                     ) : (
                       <p className="text-neutral-300 mt-0.5">
                         Definição máxima nos detalhes finos do relevo (arte SVG, tipografia circular e borda). Permite cores metálicas (ouro, prata, bronze, seda/silk) com alto brilho.
@@ -215,6 +235,10 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                     ) : selectedMode === 'drafting' ? (
                       <p className="text-neutral-300 mt-0.5">
                         Ótimo para réguas e esquadros escolares que vão no estojo ou mochila, pois o PETG possui maior flexibilidade elástica e não trinca facilmente se cair ou dobrar levemente.
+                      </p>
+                    ) : selectedMode === 'lamp' ? (
+                      <p className="text-neutral-300 mt-0.5">
+                        Recomendado caso utilize lâmpadas ou módulos LED mais quentes acima de 5W. O PETG Preto Sólido evita deformações pelo calor acumulado no interior da luminária.
                       </p>
                     ) : (
                       <p className="text-neutral-300 mt-0.5">
@@ -305,6 +329,31 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                   </div>
                 </div>
               </div>
+            ) : selectedMode === 'lamp' ? (
+              <div className="space-y-2 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800 space-y-1">
+                    <span className="font-bold text-violet-400 flex items-center gap-1 text-[11px]">
+                      <LampDesk className="w-3.5 h-3.5" /> Paredes da Cúpula Stencil
+                    </span>
+                    <ul className="space-y-1 text-neutral-300 text-[10.5px]">
+                      <li>• <strong>Paredes / Infill:</strong> 3 a 4 perímetros (ou 100% sólido nas paredes finas).</li>
+                      <li>• <strong>Altura de Camada:</strong> 0.16 mm a 0.20 mm para cantos limpos.</li>
+                      <li>• <strong>Pontes (Bridges):</strong> Reduza a velocidade de ponte para 25 mm/s.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800 space-y-1">
+                    <span className="font-bold text-amber-400 flex items-center gap-1 text-[11px]">
+                      <Sparkles className="w-3.5 h-3.5" /> Base LED & Difusor
+                    </span>
+                    <ul className="space-y-1 text-neutral-300 text-[10.5px]">
+                      <li>• <strong>Base LED:</strong> 15% a 25% de preenchimento Giroide.</li>
+                      <li>• <strong>Difusor Opcional:</strong> Imprima em PLA Branco com 100% infill e espessura 0.6mm.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
             ) : (
               <div className="space-y-2 text-[11px]">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -376,6 +425,20 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                   Réguas, transferidores e esquadros são planos e todos os recortes de stencil são verticais (90°). Imprima diretamente sobre a chapa PEI sem nenhum suporte para bordas perfeitamente retas.
                 </p>
               </div>
+            ) : selectedMode === 'lamp' ? (
+              <div className="p-3 rounded-lg bg-violet-950/20 border border-violet-500/20 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-extrabold text-[10px] border border-emerald-500/30">
+                    COM PONTES / SEM SUPORTES
+                  </span>
+                  <span className="font-bold text-neutral-100 text-xs">
+                    Mantenha Pontes Automáticas ativas
+                  </span>
+                </div>
+                <p className="text-[11px] text-neutral-300">
+                  Os recortes verticais dispensam suportes se as <strong>Pontes de Stencil</strong> estiverem ligadas (para conectar olhos e detalhes internos). Para vãos muito largos na tampa superior, ative suportes apenas se necessário ou use o modo Aberto / Fechado.
+                </p>
+              </div>
             ) : (
               <div className="p-3 rounded-lg bg-emerald-950/20 border border-emerald-500/20 space-y-2">
                 <div className="flex items-center gap-2">
@@ -414,6 +477,16 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                 Deixe a mesa esfriar completamente antes de destacar a régua do PEI para não entortar o plástico ainda quente. Se usar marcações em baixo-relevo, você pode preenchê-las com tinta acrílica ou marcador permanente e limpar o excesso com álcool.
               </p>
             </div>
+          ) : selectedMode === 'lamp' ? (
+            <div className="p-3 rounded-xl bg-violet-500/10 border border-violet-500/20 space-y-1.5">
+              <span className="font-bold text-violet-300 flex items-center gap-1.5 text-xs">
+                <Sparkles className="w-3.5 h-3.5" />
+                Segredo da Projeção Nítida: Use LED Pontual (COB / Puck)
+              </span>
+              <p className="text-neutral-300 text-[11px]">
+                Quanto menor e mais concentrada for a fonte de luz dentro da caixa (como um pequeno módulo LED 5V USB ou puck LED sem cúpula leitosa), mais nítida e dramática será a silhueta projetada nas paredes e no teto!
+              </p>
+            </div>
           ) : (
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1.5">
               <span className="font-bold text-amber-300 flex items-center gap-1.5 text-xs">
@@ -439,6 +512,8 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                 ? 'bg-amber-500 hover:bg-amber-400'
                 : selectedMode === 'drafting'
                 ? 'bg-emerald-500 hover:bg-emerald-400'
+                : selectedMode === 'lamp'
+                ? 'bg-violet-500 hover:bg-violet-400'
                 : 'bg-sky-500 hover:bg-sky-400'
             }`}
           >
@@ -465,11 +540,14 @@ export const PrintTipsCard: React.FC<PrintTipsCardProps> = ({
 }) => {
   const isMedal = activeMode === 'medal';
   const isDrafting = activeMode === 'drafting';
+  const isLamp = activeMode === 'lamp';
 
   const iconColor = isMedal
     ? 'text-amber-400'
     : isDrafting
     ? 'text-emerald-400'
+    : isLamp
+    ? 'text-violet-400'
     : 'text-sky-400';
 
   return (
@@ -492,7 +570,9 @@ export const PrintTipsCard: React.FC<PrintTipsCardProps> = ({
         {/* 1. Material */}
         <div className="bg-neutral-900/80 p-2 rounded-lg border border-neutral-800 flex flex-col justify-between">
           <span className="text-[9px] text-neutral-400 uppercase font-semibold">Material</span>
-          <span className="text-[11px] font-bold text-emerald-400 mt-0.5">PLA</span>
+          <span className="text-[11px] font-bold text-emerald-400 mt-0.5">
+            {isLamp ? 'PLA Fosco' : 'PLA'}
+          </span>
           <span className="text-[9px] text-neutral-500">ou PETG</span>
         </div>
 
@@ -500,16 +580,20 @@ export const PrintTipsCard: React.FC<PrintTipsCardProps> = ({
         <div className="bg-neutral-900/80 p-2 rounded-lg border border-neutral-800 flex flex-col justify-between">
           <span className="text-[9px] text-neutral-400 uppercase font-semibold">Infill</span>
           <span className={`text-[11px] font-bold mt-0.5 ${iconColor}`}>
-            {isDrafting ? '40 - 100%' : isMedal ? '20 - 30%' : '15 - 20%'}
+            {isDrafting ? '40 - 100%' : isLamp ? '100% Parede' : isMedal ? '20 - 30%' : '15 - 20%'}
           </span>
-          <span className="text-[9px] text-neutral-500">{isDrafting ? 'Sólido/Grid' : 'Giroide'}</span>
+          <span className="text-[9px] text-neutral-500">
+            {isDrafting || isLamp ? '3+ Paredes' : 'Giroide'}
+          </span>
         </div>
 
         {/* 3. Suporte */}
         <div className="bg-neutral-900/80 p-2 rounded-lg border border-neutral-800 flex flex-col justify-between">
           <span className="text-[9px] text-neutral-400 uppercase font-semibold">Suporte</span>
           <span className="text-[11px] font-bold text-emerald-400 mt-0.5">0% Nenhum</span>
-          <span className="text-[9px] text-neutral-500">Desativar</span>
+          <span className="text-[9px] text-neutral-500">
+            {isLamp ? 'Com Pontes' : 'Desativar'}
+          </span>
         </div>
       </div>
 
@@ -521,6 +605,10 @@ export const PrintTipsCard: React.FC<PrintTipsCardProps> = ({
         ) : isDrafting ? (
           <span>
             <strong>Régua & Stencil:</strong> Ative paredes <em>Arachne</em> no fatiador e troque a cor do filamento na camada das marcações para leitura perfeita.
+          </span>
+        ) : isLamp ? (
+          <span>
+            <strong>Luminária SVG:</strong> Use filamento escuro opaco na cúpula e LED USB pontual para projetar sombras bem definidas na parede.
           </span>
         ) : (
           <span>

@@ -28,6 +28,9 @@ export default defineConfig(() => {
         'three/examples/jsm/controls/OrbitControls.js',
         'three/examples/jsm/environments/RoomEnvironment.js',
         'three/examples/jsm/loaders/SVGLoader.js',
+        'three/examples/jsm/loaders/STLLoader.js',
+        'three/examples/jsm/loaders/OBJLoader.js',
+        'three/examples/jsm/loaders/FBXLoader.js',
       ],
     },
     server: {

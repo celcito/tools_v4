@@ -14,12 +14,14 @@ import {
 import { GeneratedModelData } from '../types';
 import { GeneratedMedalData } from '../types/medal';
 import { GeneratedDraftingData } from '../types/drafting';
+import { GeneratedLampData } from '../types/lamp';
 import { AppMode } from './Header';
 import {
   FILAMENT_PRESETS,
   calculateInterlockModelVolumeCm3,
   calculateMedalModelVolumeCm3,
   calculateDraftingModelVolumeCm3,
+  calculateLampModelVolumeCm3,
   estimateFilamentConsumption,
 } from '../utils/volumeCalculator';
 
@@ -28,6 +30,7 @@ interface MaterialEstimatorFooterProps {
   interlockData: GeneratedModelData | null;
   medalData: GeneratedMedalData | null;
   draftingData?: GeneratedDraftingData | null;
+  lampData?: GeneratedLampData | null;
 }
 
 export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = ({
@@ -35,6 +38,7 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
   interlockData,
   medalData,
   draftingData = null,
+  lampData = null,
 }) => {
   // Density and infill configuration state
   const [selectedPresetId, setSelectedPresetId] = useState<string>('pla');
@@ -66,10 +70,12 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
       return calculateInterlockModelVolumeCm3(interlockData);
     } else if (activeMode === 'medal') {
       return calculateMedalModelVolumeCm3(medalData);
+    } else if (activeMode === 'lamp') {
+      return calculateLampModelVolumeCm3(lampData);
     } else {
       return calculateDraftingModelVolumeCm3(draftingData);
     }
-  }, [activeMode, interlockData, medalData, draftingData]);
+  }, [activeMode, interlockData, medalData, draftingData, lampData]);
 
   // Active density
   const activeDensity = useMemo(() => {
@@ -102,6 +108,8 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
       ? 'text-amber-400'
       : activeMode === 'drafting'
       ? 'text-emerald-400'
+      : activeMode === 'lamp'
+      ? 'text-violet-400'
       : 'text-sky-400';
 
   return (
@@ -115,6 +123,8 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
               ? 'Medalha 3D'
               : activeMode === 'drafting'
               ? 'Réguas & Stencil'
+              : activeMode === 'lamp'
+              ? 'Luminária SVG'
               : 'Letra com Encaixe'}
           </span>
         </div>

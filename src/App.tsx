@@ -8,13 +8,17 @@ import confetti from 'canvas-confetti';
 import { InterlockModelConfig } from './types';
 import { MedalConfig, GeneratedMedalData } from './types/medal';
 import { DraftingToolConfig, GeneratedDraftingData } from './types/drafting';
+import { LampConfig, GeneratedLampData } from './types/lamp';
 import { GeneratedModelData, buildInterlockGeometries } from './utils/geometryBuilder';
 import { buildMedalGeometries } from './utils/medalGeometryBuilder';
 import { buildDraftingGeometries } from './utils/draftingGeometryBuilder';
+import { buildLampGeometries } from './utils/lampGeometryBuilder';
+import { LAMP_SVG_PRESETS } from './utils/lampPresets';
 import { loadFont } from './utils/fontLoader';
 import { generate3mfBlob } from './utils/export3mf';
 import { generateMedal3mfBlob } from './utils/exportMedal3mf';
 import { generateDrafting3mfBlob } from './utils/exportDrafting3mf';
+import { generateLamp3mfBlob } from './utils/exportLamp3mf';
 import { exportBinaryStl, downloadBlob } from './utils/exportStl';
 import { generateBatchZip } from './utils/batchExporter';
 import { Header, AppMode } from './components/Header';
@@ -24,6 +28,8 @@ import { MedalControls } from './components/MedalControls';
 import { MedalViewport3D } from './components/MedalViewport3D';
 import { DraftingControls } from './components/DraftingControls';
 import { DraftingViewport3D } from './components/DraftingViewport3D';
+import { LampControls } from './components/LampControls';
+import { LampViewport3D } from './components/LampViewport3D';
 import { MaterialEstimatorFooter } from './components/MaterialEstimatorFooter';
 
 const DEFAULT_CONFIG: InterlockModelConfig = {
@@ -176,6 +182,50 @@ const DEFAULT_DRAFTING_CONFIG: DraftingToolConfig = {
   syncTextColorWithMarks: true,
 };
 
+const DEFAULT_LAMP_CONFIG: LampConfig = {
+  unit: 'mm',
+  svgContent: LAMP_SVG_PRESETS[0].svg,
+  svgFileName: `${LAMP_SVG_PRESETS[0].id}.svg`,
+  activePresetId: LAMP_SVG_PRESETS[0].id,
+  isPresetActive: true,
+
+  stencilMode: LAMP_SVG_PRESETS[0].recommendedMode,
+  svgScalePercent: 86,
+  svgOffsetX: 0,
+  svgOffsetY: 0,
+  autoBridges: true,
+  bridgeWidth: 2.0,
+
+  shapeType: 'square_box',
+  lampWidth: 110,
+  lampHeight: 130,
+  wallThickness: 2.4,
+  frameMargin: 10,
+  activeFaces: 'front_back',
+  topMode: 'svg_cutout',
+
+  diffuserEnabled: false,
+  diffuserThickness: 0.6,
+
+  baseEnabled: true,
+  baseHeight: 6,
+  ledHoleDiameter: 28,
+  cableSlotEnabled: true,
+  baseTolerance: 0.25,
+  baseLayout: 'assembled',
+
+  housingColor: '#141418',
+  baseColor: '#141418',
+  diffuserColor: '#F8FAFC',
+  lightEnabled: true,
+  lightColor: '#FFB347',
+  lightSecondaryColor: '#A78BFA',
+  lightIntensity: 1.2,
+  lightEffect: 'static',
+  lightEffectSpeed: 1.0,
+  roomBackdropEnabled: true,
+};
+
 export default function App() {
   const [activeMode, setActiveMode] = useState<AppMode>('medal');
 
@@ -194,6 +244,11 @@ export default function App() {
   const [draftingConfig, setDraftingConfig] = useState<DraftingToolConfig>(DEFAULT_DRAFTING_CONFIG);
   const [draftingModelData, setDraftingModelData] = useState<GeneratedDraftingData | null>(null);
   const [isDraftingLoading, setIsDraftingLoading] = useState(false);
+
+  // Projection Shadow Lamp State
+  const [lampConfig, setLampConfig] = useState<LampConfig>(DEFAULT_LAMP_CONFIG);
+  const [lampModelData, setLampModelData] = useState<GeneratedLampData | null>(null);
+  const [isLampLoading, setIsLampLoading] = useState(false);
 
   // Debounced geometry compilation for Medal
   useEffect(() => {
@@ -342,6 +397,54 @@ export default function App() {
     draftingConfig.customTextOffsetY,
     draftingConfig.stencilEnabled,
     draftingConfig.stencils,
+  ]);
+
+  // Debounced geometry compilation for SVG Projection Lamp
+  useEffect(() => {
+    if (activeMode !== 'lamp') return;
+    let isMounted = true;
+    setIsLampLoading(true);
+
+    const timer = setTimeout(() => {
+      try {
+        if (!isMounted) return;
+        const generated = buildLampGeometries(lampConfig);
+        setLampModelData(generated);
+      } catch (err) {
+        console.error('Erro ao gerar luminária 3D:', err);
+      } finally {
+        if (isMounted) setIsLampLoading(false);
+      }
+    }, 80);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [
+    activeMode,
+    lampConfig.svgContent,
+    lampConfig.stencilMode,
+    lampConfig.svgScalePercent,
+    lampConfig.svgOffsetX,
+    lampConfig.svgOffsetY,
+    lampConfig.autoBridges,
+    lampConfig.bridgeWidth,
+    lampConfig.shapeType,
+    lampConfig.lampWidth,
+    lampConfig.lampHeight,
+    lampConfig.wallThickness,
+    lampConfig.frameMargin,
+    lampConfig.activeFaces,
+    lampConfig.topMode,
+    lampConfig.diffuserEnabled,
+    lampConfig.diffuserThickness,
+    lampConfig.baseEnabled,
+    lampConfig.baseHeight,
+    lampConfig.ledHoleDiameter,
+    lampConfig.cableSlotEnabled,
+    lampConfig.baseTolerance,
+    lampConfig.baseLayout,
   ]);
 
   // Debounced geometry compilation
@@ -560,6 +663,49 @@ export default function App() {
     }
   };
 
+  const updateLampConfig = useCallback((partial: Partial<LampConfig>) => {
+    setLampConfig(prev => ({ ...prev, ...partial }));
+  }, []);
+
+  // Export Lamp 3MF
+  const handleDownloadLamp3mf = async () => {
+    if (!lampModelData) return;
+    setIsExporting(true);
+    try {
+      const blob = await generateLamp3mfBlob(lampConfig, lampModelData);
+      const presetSlug = (lampConfig.activePresetId || 'custom').replace(/[^a-z0-9_-]/gi, '_');
+      downloadBlob(blob, `Luminaria_Stencil_${presetSlug}_3D.3mf`);
+
+      confetti({
+        particleCount: 95,
+        spread: 80,
+        origin: { y: 0.8 },
+      });
+    } catch (err) {
+      console.error('Erro ao gerar 3MF da luminária:', err);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Export Lamp STL
+  const handleDownloadLampStl = () => {
+    if (!lampModelData) return;
+    try {
+      const blob = exportBinaryStl(lampModelData.combinedGeometry);
+      const presetSlug = (lampConfig.activePresetId || 'custom').replace(/[^a-z0-9_-]/gi, '_');
+      downloadBlob(blob, `Luminaria_Stencil_${presetSlug}.stl`);
+
+      confetti({
+        particleCount: 70,
+        spread: 70,
+        origin: { y: 0.8 },
+      });
+    } catch (err) {
+      console.error('Erro ao exportar STL da luminária:', err);
+    }
+  };
+
   return (
     <div className="w-screen h-screen flex flex-col bg-neutral-950 text-neutral-100 overflow-hidden font-sans">
       {/* Top Navigation / Branding with Mode Switcher */}
@@ -611,6 +757,28 @@ export default function App() {
               />
             </main>
           </>
+        ) : activeMode === 'lamp' ? (
+          <>
+            {/* SVG Projection Lamp Controls Sidebar */}
+            <LampControls
+              config={lampConfig}
+              modelData={lampModelData}
+              isExporting={isExporting}
+              onUpdateConfig={updateLampConfig}
+              onExport3mf={handleDownloadLamp3mf}
+              onExportStl={handleDownloadLampStl}
+            />
+
+            {/* SVG Projection Lamp 3D WebGL Viewport */}
+            <main className="flex-1 h-full relative">
+              <LampViewport3D
+                config={lampConfig}
+                modelData={lampModelData}
+                isLoading={isLampLoading}
+                onUpdateConfig={updateLampConfig}
+              />
+            </main>
+          </>
         ) : (
           <>
             {/* Controls Sidebar */}
@@ -643,6 +811,7 @@ export default function App() {
         interlockData={modelData}
         medalData={medalModelData}
         draftingData={draftingModelData}
+        lampData={lampModelData}
       />
 
       {/* Batch Export Progress Dialog */}
